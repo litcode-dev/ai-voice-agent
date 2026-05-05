@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ConversationChannel {
+  VOICE
+  WHATSAPP
+}
+
+enum ConversationStatus {
+  ACTIVE
+  COMPLETED
+  FAILED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+enum VoiceProvider {
+  ELEVENLABS
+  OPENAI
+}
+
+model User {
+  id             String       @id @default(uuid())
+  email          String       @unique
+  passwordHash   String
+  name           String?
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+model Organization {
+  id          String        @id @default(uuid())
+  name        String
+  slug        String        @unique
+  businessInfo Json         @default("{}")
+  users       User[]
+  agents      Agent[]
+  numbers     PhoneNumber[]
+  conversations Conversation[]
+  leads       Lead[]
+  usageEvents UsageEvent[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Agent {
+  id             String        @id @default(uuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  systemPrompt   String
+  voiceProvider  VoiceProvider @default(ELEVENLABS)
+  voiceId        String
+  businessInfo   Json          @default("{}")
+  goals          Json          @default("[]")
+  tone           String        @default("professional")
+  isActive       Boolean       @default(true)
+  phoneNumbers   PhoneNumber[]
+  conversations  Conversation[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([organizationId])
+}
+
+model PhoneNumber {
+  id             String       @id @default(uuid())
+  organizationId String
+  agentId        String?
+  twilioSid      String       @unique
+  e164           String       @unique
+  label          String?
+  capabilities   Json         @default("{}")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent          Agent?       @relation(fields: [agentId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@index([agentId])
+}
+
+model Conversation {
+  id             String              @id @default(uuid())
+  organizationId String
+  agentId        String
+  channel        ConversationChannel
+  status         ConversationStatus  @default(ACTIVE)
+  externalId     String?
+  from           String
+  to             String
+  startedAt      DateTime            @default(now())
+  endedAt        DateTime?
+  durationSeconds Int                @default(0)
+  tokenInput     Int                 @default(0)
+  tokenOutput    Int                 @default(0)
+  messageCount   Int                 @default(0)
+  metadata       Json                @default("{}")
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  agent          Agent               @relation(fields: [agentId], references: [id], onDelete: Cascade)
+  messages       ConversationMessage[]
+  lead           Lead?
+
+  @@index([organizationId, startedAt])
+  @@index([agentId])
+  @@index([externalId])
+}
+
+model ConversationMessage {
+  id             String       @id @default(uuid())
+  conversationId String
+  role           MessageRole
+  content        String
+  tokens         Int          @default(0)
+  metadata       Json         @default("{}")
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model Lead {
+  id             String       @id @default(uuid())
+  organizationId String
+  conversationId String       @unique
+  name           String?
+  phone          String?
+  location       String?
+  intent         String?
+  urgency        String?
+  raw            Json         @default("{}")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, createdAt])
+}
+
+model UsageEvent {
+  id             String       @id @default(uuid())
+  organizationId String
+  conversationId String?
+  type           String
+  quantity       Int
+  unit           String
+  costCents      Int          @default(0)
+  metadata       Json         @default("{}")
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([conversationId])
+}
