@@ -3,7 +3,7 @@ services:
     build:
       context: .
       target: builder          # use the builder stage so tsx / dev tools are present
-    command: npm run dev
+    command: pnpm run dev
     ports:
       - "${PORT:-3000}:3000"
     env_file:
@@ -12,7 +12,8 @@ services:
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/voice_agents
       REDIS_URL: redis://redis:6379
     volumes:
-      - ./src:/app/src          # hot-reload
+      - ./src:/app/src              # hot-reload
+      - ./pnpm-lock.yaml:/app/pnpm-lock.yaml
       - ./prisma:/app/prisma
     depends_on:
       postgres:

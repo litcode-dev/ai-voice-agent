@@ -8,6 +8,7 @@ import { resourceRoutes } from "./interfaces/http/routes/resourceRoutes.js";
 import { twilioWebhooks } from "./interfaces/http/webhooks/twilioWebhooks.js";
 import { errorHandler } from "./interfaces/http/middleware/errorHandler.js";
 import { rateLimit } from "./interfaces/http/middleware/rateLimit.js";
+import { docsRoutes } from "./interfaces/http/docs/docsRoutes.js";
 
 export function createApp() {
   const app = new Hono();
@@ -19,6 +20,7 @@ export function createApp() {
   app.use("/webhooks/*", rateLimit(300, 60));
 
   app.get("/health", (c) => c.json({ ok: true, service: "ai-voice-agent-saas-backend" }));
+  app.route("/docs", docsRoutes());
   app.route("/auth", authRoutes(container.services.auth));
   app.route("/agents", agentRoutes(container.services.agents));
   app.route("/", resourceRoutes({

@@ -194,7 +194,9 @@ npm run prisma:generate  # regenerate Prisma client after schema changes
 
 ## API Reference
 
-All endpoints (except `/health`, `/auth/*`, and `/webhooks/*`) require a `Bearer` token in the `Authorization` header.
+All endpoints (except `/health`, `/docs/*`, `/auth/*`, and `/webhooks/*`) require a `Bearer` token in the `Authorization` header.
+
+**Interactive Documentation:** Swagger UI is available at `/docs`.
 
 ### Auth
 
@@ -255,19 +257,24 @@ The project ships with a multi-stage `Dockerfile` and two Compose files:
 
 | File | Purpose |
 |---|---|
-| `Dockerfile` | Multi-stage build (builder → production) |
-| `docker-compose.yml` | Local development (hot-reload, exposes DB & Redis ports) |
-| `docker-compose.prod.yml` | Production — slim image, no exposed DB ports |
+| `Dockerfile` | Multi-stage build (`builder` → `production`) using `node:20-slim` |
+| `docker-compose.yml` | Local development with hot-reload, PostgreSQL 16 & Redis 7 |
+| `docker-compose.prod.yml` | Production — slim image, no DB ports exposed externally |
 | `.dockerignore` | Keeps the build context lean |
+
+> **Note:** The `Dockerfile` installs `openssl` via `apt-get` in both stages. This is required by Prisma on `node:20-slim`, which ships without OpenSSL by default.
 
 ### Local development
 
 ```bash
-# Start app + PostgreSQL + Redis (with hot-reload)
-docker compose up
+# 1. Build the image
+docker compose build
 
-# Run DB migrations inside the running container
-docker compose exec app npm run prisma:migrate
+# 2. Start app + PostgreSQL + Redis
+docker compose up -d
+
+# 3. Run DB migrations (first time, or after schema changes)
+docker compose exec app pnpm run prisma:migrate
 
 # Tail logs
 docker compose logs -f app
@@ -286,7 +293,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 # Apply migrations (run once after first deploy, or after schema changes)
 docker compose -f docker-compose.prod.yml exec app \
-  npx prisma migrate deploy
+  pnpm run prisma:migrate
 
 # Tear down
 docker compose -f docker-compose.prod.yml down
@@ -307,8 +314,8 @@ docker build --target production -t ai-voice-agent:latest .
 ## Running Tests
 
 ```bash
-npm test           # run once
-npm run test:watch # watch mode
+pnpm test           # run once
+pnpm run test:watch # watch mode
 ```
 
 Unit tests live in `tests/unit/` and cover `ConversationEngine` and `PromptBuilder`.
